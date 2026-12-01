@@ -129,3 +129,33 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
 #define EXTRA \
     JS_CFUNC_DEF("callExternalFunction", 2, js_callExternalFunction), \
     JS_CFUNC_DEF("dump", 2, js_dump),
+
+extern void printError(const char*, const char*, const char*, int);
+BOOL buildAndPrintError(JSContext *ctx, JSValueConst result, int alertOnError)
+{
+    JSValue exception;
+    const char *name, *message, *stack;
+
+    if (likely(!JS_IsException(result)))
+        return FALSE;
+
+    /* get_prop_string reads stored values without running any script code. */
+    exception = JS_GetException(ctx);
+    name = get_prop_string(ctx, exception, JS_ATOM_name);
+    message = JS_IsObject(exception) ?
+              get_prop_string(ctx, exception, JS_ATOM_message) :
+              JS_ToCString(ctx, exception);
+    stack = get_prop_string(ctx, exception, JS_ATOM_stack);
+    JS_FreeValue(ctx, exception);
+
+    /* Converting to UTF-8 (or a thrown Symbol to a string) can fail. */
+    if (JS_HasException(ctx))
+        JS_FreeValue(ctx, JS_GetException(ctx));
+
+    printError(name ? name : "Error", message ? message : "Unknown error",
+               stack ? stack : "", alertOnError);
+    JS_FreeCString(ctx, name);
+    JS_FreeCString(ctx, message);
+    JS_FreeCString(ctx, stack);
+    return TRUE;
+}

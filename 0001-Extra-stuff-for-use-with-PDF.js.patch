@@ -4,13 +4,22 @@ Date: Sat, 21 Feb 2026 15:07:37 +0100
 Subject: [PATCH] Extra stuff for use with PDF.js
 
 ---
- quickjs.c | 35 ++++++++++++++++++++++++++++++++---
- 1 file changed, 32 insertions(+), 3 deletions(-)
+ quickjs.c | 37 +++++++++++++++++++++++++++++++++----
+ 1 file changed, 33 insertions(+), 4 deletions(-)
 
 diff --git a/quickjs.c b/quickjs.c
-index fa5a7a9..bc39b55 100644
+index fa5a7a9..e9783d6 100644
 --- a/quickjs.c
 +++ b/quickjs.c
+@@ -7526,7 +7526,7 @@ static const char *get_prop_string(JSContext *ctx, JSValueConst obj, JSAtom prop
+     if ((prs->flags & JS_PROP_TMASK) != JS_PROP_NORMAL)
+         return NULL;
+     val = pr->u.value;
+-    if (JS_VALUE_GET_TAG(val) != JS_TAG_STRING)
++    if (!JS_IsString(val))
+         return NULL;
+     return JS_ToCString(ctx, val);
+ }
 @@ -49695,6 +49695,7 @@ static JSValue js_json_rawJSON(JSContext *ctx, JSValueConst this_val,
  
  

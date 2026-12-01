@@ -69,56 +69,7 @@ static void ensureRuntime(void) {
     ctx = JS_NewContext(runtime);
 }
 
-static const char* getPropAsString(JSContext* ctx, JSValue obj, const char* name) {
-    JSAtom prop = JS_NewAtom(ctx, name);
-    JSValue val = JS_GetProperty(ctx, obj, prop);
-    const char* str = JS_ToCString(ctx, val);
-    JS_FreeValue(ctx, val);
-    JS_FreeAtom(ctx, prop);
-
-    return str;
-}
-
-extern void printError(const char*, const char*, const char*, int);
-static BOOL buildAndPrintError(JSValueConst v, int alertOnError) {
-    JSValue except;
-    const char* name, *message, *stack;
-
-    if (likely(!JS_IsException(v))) {
-        return FALSE;
-    }
-
-    except = JS_GetException(ctx);
-    name = getPropAsString(ctx, except, "name");
-    if (!name) {
-        JS_FreeValue(ctx, except);
-        return TRUE;
-    }
-
-    stack = getPropAsString(ctx, except, "stack");
-    if (!stack) {
-        JS_FreeCString(ctx, name);
-        JS_FreeValue(ctx, except);
-        return TRUE;
-    }
-
-    message = getPropAsString(ctx, except, "message");
-    if (!message) {
-        JS_FreeCString(ctx, name);
-        JS_FreeCString(ctx, stack);
-        JS_FreeValue(ctx, except);
-        return TRUE;
-    }
-
-    JS_FreeValue(ctx, except);
-
-    printError(name, message, stack, alertOnError);
-    JS_FreeCString(ctx, name);
-    JS_FreeCString(ctx, stack);
-    JS_FreeCString(ctx, message);
-
-    return TRUE;
-}
+extern BOOL buildAndPrintError(JSContext*, JSValueConst, int);
 
 void evalInSandbox(const char* str, int alertOnError) {
     JSValue result;
@@ -128,7 +79,7 @@ void evalInSandbox(const char* str, int alertOnError) {
     startDeadline();
     result = JS_Eval(ctx, str, strlen(str), "<evalScript>", JS_EVAL_TYPE_GLOBAL);
     clearDeadline();
-    buildAndPrintError(result, alertOnError);
+    buildAndPrintError(ctx, result, alertOnError);
     JS_FreeValue(ctx, result);
 }
 
@@ -158,7 +109,7 @@ BOOL init(const char* init, int alertOnError) {
     startDeadline();
     result = JS_Eval(ctx, init, strlen(init), "<initScript>", JS_EVAL_TYPE_GLOBAL);
     clearDeadline();
-    if (buildAndPrintError(result, alertOnError)) {
+    if (buildAndPrintError(ctx, result, alertOnError)) {
         JS_FreeValue(ctx, result);
         return FALSE;
     }
@@ -169,7 +120,7 @@ BOOL init(const char* init, int alertOnError) {
 }
 
 void commFun(const char* name, const char* str) {
-    JSValue funName, result, arg;
+    JSValue funName, result;
 
     if (!commFunction) {
         return;
@@ -178,7 +129,7 @@ void commFun(const char* name, const char* str) {
     funName = JS_NewStringLen(ctx, name, strlen(name));
 
     result = JS_ParseJSON(ctx, str, strlen(str), "<commFun>");
-    if (buildAndPrintError(result, globalAlertOnError)) {
+    if (buildAndPrintError(ctx, result, globalAlertOnError)) {
         JS_FreeValue(ctx, result);
         JS_FreeValue(ctx, funName);
         return;
@@ -191,7 +142,7 @@ void commFun(const char* name, const char* str) {
     JS_FreeValue(ctx, args[0]);
     JS_FreeValue(ctx, args[1]);
 
-    buildAndPrintError(result, globalAlertOnError);
+    buildAndPrintError(ctx, result, globalAlertOnError);
     JS_FreeValue(ctx, result);
 }
 
