@@ -18,25 +18,27 @@
  * THE SOFTWARE.
  */
 
-#define DUMP JS_CFUNC_DEF("dump", 2, js_dump ),
+static const char *js_stringify_for_bridge(JSContext *ctx, JSValueConst val)
+{
+    JSValue json = js_json_stringify_internal(ctx, val, JS_UNDEFINED,
+                                              JS_UNDEFINED, FALSE);
+    const char *str = JS_IsException(json) ? NULL : JS_ToCString(ctx, json);
+    JS_FreeValue(ctx, json);
+    return str;
+}
+
 extern void dump(const char*, const int);
 static JSValue js_dump(JSContext *ctx, JSValueConst this_val,
                        int argc, JSValueConst *argv)
 {
     const char *str;
     int alert = 0;
-    JSValue json;
 
     if (argc < 1 || argc > 2) {
         return JS_UNDEFINED;
     }
 
-    json = JS_JSONStringify(ctx, argv[0], JS_UNDEFINED, JS_UNDEFINED);
-    if (JS_IsException(json)) {
-        return json;
-    }
-    str = JS_ToCString(ctx, json);
-    JS_FreeValue(ctx, json);
+    str = js_stringify_for_bridge(ctx, argv[0]);
     if (!str) {
         return JS_EXCEPTION;
     }
@@ -52,14 +54,13 @@ static JSValue js_dump(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-#define CALLEXTERNALFUNCTION JS_CFUNC_DEF("callExternalFunction", 2, js_callExternalFunction),
 extern const char* callExternalFunction(const char*, const char*, char* isError);
 static JSValue js_callExternalFunction(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
     const char *name, *str = NULL, *result;
     char isError = 0;
-    JSValue json, obj;
+    JSValue obj;
 
     if (argc < 1 || argc > 2) {
         return JS_UNDEFINED;
@@ -71,13 +72,7 @@ static JSValue js_callExternalFunction(JSContext *ctx, JSValueConst this_val,
     }
 
     if (argc == 2) {
-        json = JS_JSONStringify(ctx, argv[1], JS_UNDEFINED, JS_UNDEFINED);
-        if (JS_IsException(json)) {
-            JS_FreeCString(ctx, name);
-            return json;
-        }
-        str = JS_ToCString(ctx, json);
-        JS_FreeValue(ctx, json);
+        str = js_stringify_for_bridge(ctx, argv[1]);
         if (!str) {
             JS_FreeCString(ctx, name);
             return JS_EXCEPTION;
@@ -131,4 +126,6 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
     return JS_NewFloat64(ctx, d);
 }
 
-#define EXTRA CALLEXTERNALFUNCTION DUMP
+#define EXTRA \
+    JS_CFUNC_DEF("callExternalFunction", 2, js_callExternalFunction), \
+    JS_CFUNC_DEF("dump", 2, js_dump),

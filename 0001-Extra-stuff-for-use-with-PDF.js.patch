@@ -4,14 +4,81 @@ Date: Sat, 21 Feb 2026 15:07:37 +0100
 Subject: [PATCH] Extra stuff for use with PDF.js
 
 ---
- quickjs.c | 7 +++++++
- 1 file changed, 7 insertions(+)
+ quickjs.c | 32 +++++++++++++++++++++++++++++---
+ 1 file changed, 29 insertions(+), 3 deletions(-)
 
 diff --git a/quickjs.c b/quickjs.c
-index fa5a7a9..4b83154 100644
+index fa5a7a9..694c730 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -54762,6 +54762,8 @@ static JSValue js_global_unescape(JSContext *ctx, JSValueConst this_val,
+@@ -49695,6 +49695,7 @@ static JSValue js_json_rawJSON(JSContext *ctx, JSValueConst this_val,
+ 
+ 
+ typedef struct JSONStringifyContext {
++    BOOL call_to_json;
+     JSValueConst replacer_func;
+     JSValue stack;
+     JSValue property_list;
+@@ -49779,7 +49780,7 @@ static JSValue js_json_check(JSContext *ctx, JSONStringifyContext *jsc,
+ 
+     /* check for object.toJSON method */
+     /* ECMA specifies this is done only for Object and BigInt */
+-    if (JS_IsObject(val) || JS_IsBigInt(ctx, val)) {
++    if (jsc->call_to_json && (JS_IsObject(val) || JS_IsBigInt(ctx, val))) {
+         JSValue f = JS_GetProperty(ctx, val, JS_ATOM_toJSON);
+         if (JS_IsException(f))
+             goto exception;
+@@ -49792,6 +49793,16 @@ static JSValue js_json_check(JSContext *ctx, JSONStringifyContext *jsc,
+         } else {
+             JS_FreeValue(ctx, f);
+         }
++    } else if (JS_GetClassID(val) == JS_CLASS_DATE) {
++        double time;
++
++        /* Preserve the Date JSON representation using the native toISOString. */
++        if (JS_ToFloat64(ctx, &time, JS_VALUE_GET_OBJ(val)->u.object_data))
++            goto exception;
++        v = isfinite(time) ? get_date_string(ctx, val, 0, NULL, 0x23) : JS_NULL;
++        if (JS_IsException(v))
++            goto exception;
++        set_value(ctx, &val, v);
+     }
+ 
+     if (!JS_IsUndefined(jsc->replacer_func)) {
+@@ -50021,8 +50032,9 @@ exception:
+     return -1;
+ }
+ 
+-JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
+-                         JSValueConst replacer, JSValueConst space0)
++static JSValue js_json_stringify_internal(JSContext *ctx, JSValueConst obj,
++                                          JSValueConst replacer, JSValueConst space0,
++                                          BOOL call_to_json)
+ {
+     StringBuffer b_s;
+     JSONStringifyContext jsc_s, *jsc = &jsc_s;
+@@ -50030,6 +50042,7 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
+     int res;
+     int64_t i, j, n;
+ 
++    jsc->call_to_json = call_to_json;
+     jsc->replacer_func = JS_UNDEFINED;
+     jsc->stack = JS_UNDEFINED;
+     jsc->property_list = JS_UNDEFINED;
+@@ -50155,6 +50168,12 @@ done:
+     return ret;
+ }
+ 
++JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
++                         JSValueConst replacer, JSValueConst space)
++{
++    return js_json_stringify_internal(ctx, obj, replacer, space, TRUE);
++}
++
+ static JSValue js_json_stringify(JSContext *ctx, JSValueConst this_val,
+                                  int argc, JSValueConst *argv)
+ {
+@@ -54762,6 +54781,8 @@ static JSValue js_global_unescape(JSContext *ctx, JSValueConst this_val,
      return string_buffer_end(b);
  }
  
@@ -20,7 +87,7 @@ index fa5a7a9..4b83154 100644
  /* global object */
  
  static const JSCFunctionListEntry js_global_funcs[] = {
-@@ -54781,6 +54783,7 @@ static const JSCFunctionListEntry js_global_funcs[] = {
+@@ -54781,6 +54802,7 @@ static const JSCFunctionListEntry js_global_funcs[] = {
      JS_PROP_UNDEFINED_DEF("undefined", 0 ),
      JS_PROP_STRING_DEF("[Symbol.toStringTag]", "global", JS_PROP_CONFIGURABLE ),
      JS_CFUNC_DEF("eval", 1, js_global_eval ),
@@ -28,7 +95,7 @@ index fa5a7a9..4b83154 100644
  };
  
  /* Date */
-@@ -54797,8 +54800,10 @@ static int64_t floor_div(int64_t a, int64_t b) {
+@@ -54797,8 +54819,10 @@ static int64_t floor_div(int64_t a, int64_t b) {
      return (a - (m + (m < 0) * b)) / b;
  }
  
@@ -39,7 +106,7 @@ index fa5a7a9..4b83154 100644
  
  static __exception int JS_ThisTimeValue(JSContext *ctx, double *valp, JSValueConst this_val)
  {
-@@ -55677,6 +55682,7 @@ static BOOL js_date_parse_otherstring(const uint8_t *sp,
+@@ -55677,6 +55701,7 @@ static BOOL js_date_parse_otherstring(const uint8_t *sp,
      return TRUE;
  }
  
@@ -47,7 +114,7 @@ index fa5a7a9..4b83154 100644
  static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
  {
-@@ -55726,6 +55732,7 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
+@@ -55726,6 +55751,7 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
      JS_FreeValue(ctx, s);
      return rv;
  }
