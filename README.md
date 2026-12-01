@@ -7,6 +7,7 @@ Provide a sandbox to PDF.js.
 Run:
 
 ```sh
+mkdir -p my_output_dir
 node build.js --compile --output my_output_dir
 ```
 
@@ -22,13 +23,19 @@ const [section] = WebAssembly.Module.customSections(module, "build_info");
 const buildInfo = JSON.parse(new TextDecoder().decode(section));
 ```
 
-## Update
+## Test
 
-To update QuickJS, change the commit hash in `Dockerfile` and run:
+Run `npm test`. To include the WebAssembly tests, [build the sandbox](#build) and set `QUICKJS_BUILD_DIR` to its output directory.
 
 ```sh
-node build.js --compile --output my_output_dir
+QUICKJS_BUILD_DIR=my_output_dir npm test
 ```
+
+The `Test` workflow does this on every pull request and push to `main`.
+
+## Update
+
+To update QuickJS, change the commit hash in `Dockerfile` and [build the sandbox](#build).
 
 Use `node build.js --create` to build only the Docker image.
 
